@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   ageBand, incomeBand, dtiBand, creditBand, regionCode, emi, assess,
+  routeAll, buildPayload, payloadStats,
 } from '../src/engine/index.js';
 
 let passed = 0;
@@ -52,6 +53,38 @@ test('on-device assessment for the sample profile', () => {
   assert.equal(a.verdict, 'likely eligible');
   assert.ok(a.riskScore > 0.4 && a.riskScore < 0.42);
   assert.equal(assess({ ...SAMPLE, creditScore: '' }), null);
+});
+
+test('payload contains only derived values and low-sensitivity inputs', () => {
+  const payload = buildPayload(SAMPLE, routeAll(SAMPLE), NOW);
+  const { localRiskScore, ...rest } = payload;
+  assert.deepEqual(rest, {
+    ageBand: '25-29', incomeBand: '50-75k', dtiBand: '10-20%', creditBand: '700-750',
+    regionCode: 'RJ', employmentType: 'salaried', loanAmount: 500000, tenureMonths: 36,
+  });
+  assert.equal(typeof localRiskScore, 'number');
+});
+
+test('no raw sensitive value appears anywhere in the payload', () => {
+  const json = JSON.stringify(buildPayload(SAMPLE, routeAll(SAMPLE), NOW));
+  for (const secret of ['Asha', 'ABCDE1234F', '2345', '9876543210', 'example.com', 'Acme', 'Jaipur', '70000', '12000', '742']) {
+    assert.ok(!json.includes(secret), `leaked ${secret}`);
+  }
+});
+
+test('PII typed into City is blocked from the payload', () => {
+  const values = { ...SAMPLE, city: 'ABCDE1234F' };
+  const payload = buildPayload(values, routeAll(values), NOW);
+  assert.ok(!('regionCode' in payload));
+  assert.ok(!JSON.stringify(payload).includes('ABCDE1234F'));
+});
+
+test('payload stats show the reduction', () => {
+  const payload = buildPayload(SAMPLE, routeAll(SAMPLE), NOW);
+  const s = payloadStats(SAMPLE, payload);
+  assert.equal(s.rawFields, 14);
+  assert.equal(s.sentFields, 9);
+  assert.ok(s.sentBytes < s.rawBytes && s.reductionPct > 0);
 });
 
 console.log(`\n${passed} tests passed`);
