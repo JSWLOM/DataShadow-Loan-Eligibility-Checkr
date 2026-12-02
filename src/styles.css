@@ -75,3 +75,23 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .badge.high { color: var(--high); } .badge.medium { color: var(--medium); } .badge.low { color: var(--low); }
 .chip { font-size: 12.5px; padding: 2px 8px; border-radius: 4px; color: #fff; }
 .chip.local { background: var(--local); } .chip.derive { background: var(--derive); } .chip.remote { background: var(--remote); }
+
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.submit { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.results { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 20px; align-items: start; }
+@media (max-width: 960px) { .results { grid-template-columns: 1fr; } }
+.results h2 { margin-bottom: 12px; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 10px; }
+dt { color: var(--muted); }
+dd { margin: 0; font-weight: 500; }
+dd small { color: var(--muted); font-weight: 400; }
+pre {
+  margin: 0 0 10px; padding: 10px 12px; background: #0f1b30; color: #e8eef9; border-radius: 6px;
+  font-size: 13px; line-height: 1.45; overflow-x: auto;
+}
+.verdict { font-size: 18px; font-weight: 600; margin: 0 0 10px; }
+.verdict.eligible, .verdict.counter_offer { color: var(--low); }
+.verdict.refer { color: var(--medium); }
+.verdict.declined { color: var(--high); }
+.reasons { margin: 0 0 10px; padding-left: 18px; color: var(--muted); font-size: 14px; }
+.queued { color: var(--medium); font-weight: 500; }

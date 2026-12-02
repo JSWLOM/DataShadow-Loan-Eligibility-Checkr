@@ -1,11 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FIELDS, routeAll, summarize, validateField } from './engine';
+import { runLocalCompute } from './compute-client.js';
+import { checkEligibility } from './api.js';
 
 const SAMPLE = {
   name: 'Asha Verma', pan: 'ABCDE1234F', aadhaar: '2345 6789 0123', phone: '9876543210',
   email: 'asha.verma@example.com', dob: '2000-03-14', monthlyIncome: '70000', existingEmi: '12000',
   creditScore: '742', employer: 'Acme Pvt Ltd', employmentType: 'salaried', city: 'Jaipur',
   loanAmount: '500000', tenureMonths: '36',
+};
+
+// The server-side pre-check only needs these. Identity fields are not required.
+const REQUIRED = ['dob', 'monthlyIncome', 'existingEmi', 'creditScore', 'employmentType', 'city', 'loanAmount', 'tenureMonths'];
+const inr = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
+const DECISION_TEXT = {
+  eligible: 'Eligible', counter_offer: 'Eligible for a lower amount', refer: 'Needs a manual review', declined: 'Not eligible',
 };
 
 const ACTION_LABEL = { LOCAL: 'Stays on device', DERIVE: 'Sent as a derived value', REMOTE: 'Sent as entered' };
@@ -78,7 +87,47 @@ export default function App() {
   const summary = useMemo(() => summarize(decisions), [decisions]);
   const shown = decisions.filter((d) => !d.empty);
 
-  const setField = (key, v) => setValues((prev) => ({ ...prev, [key]: v }));
+  const [local, setLocal] = useState(null);
+  const [server, setServer] = useState({ status: 'idle' });
+  const queued = useRef(null);
+
+  const clearResults = () => { setLocal(null); setServer({ status: 'idle' }); queued.current = null; };
+  const setField = (key, v) => { setValues((prev) => ({ ...prev, [key]: v })); clearResults(); };
+
+  const canCheck = REQUIRED.every((k) => {
+    const def = FIELDS.find((f) => f.key === k);
+    return values[k] !== undefined && values[k] !== '' && !validateField(def, values[k]);
+  });
+
+  const send = async (payload) => {
+    setServer({ status: 'loading' });
+    try {
+      setServer({ status: 'ok', data: await checkEligibility(payload) });
+    } catch (err) {
+      setServer({ status: 'error', error: err.status ? err.message : 'Could not reach the eligibility server.' });
+    }
+  };
+
+  const runCheck = async () => {
+    setServer({ status: 'idle' });
+    const result = await runLocalCompute(values, decisions);
+    setLocal(result);
+    if (!online) {
+      queued.current = result.payload;
+      setServer({ status: 'queued' });
+      return;
+    }
+    await send(result.payload);
+  };
+
+  // When the connection returns, send the held payload.
+  useEffect(() => {
+    if (online && queued.current) {
+      const payload = queued.current;
+      queued.current = null;
+      send(payload);
+    }
+  }, [online]);
 
   return (
     <div className="page">
@@ -106,8 +155,8 @@ export default function App() {
           <div className="panel-head">
             <h2>Applicant details</h2>
             <div className="actions">
-              <button type="button" onClick={() => setValues(SAMPLE)}>Fill sample data</button>
-              <button type="button" className="ghost" onClick={() => setValues({})}>Clear</button>
+              <button type="button" onClick={() => { setValues(SAMPLE); clearResults(); }}>Fill sample data</button>
+              <button type="button" className="ghost" onClick={() => { setValues({}); clearResults(); }}>Clear</button>
             </div>
           </div>
           <div className="fields">
@@ -115,6 +164,10 @@ export default function App() {
               <Field key={def.key} def={def} value={values[def.key]} onChange={setField}
                 decision={decisions.find((d) => d.key === def.key)} />
             ))}
+          </div>
+          <div className="submit">
+            <button type="button" disabled={!canCheck} onClick={runCheck}>Check eligibility</button>
+            {!canCheck && <span className="hint">Needs date of birth, income, EMIs, credit score, employment type, city, loan amount and tenure. Name, PAN, Aadhaar, phone and email are not needed.</span>}
           </div>
         </section>
 
@@ -130,6 +183,53 @@ export default function App() {
           )}
         </section>
       </main>
+
+      {local && (
+        <section className="results" aria-label="Results">
+          <div className="panel">
+            <h2>Computed on your device</h2>
+            {local.assessment && (
+              <dl>
+                <dt>Estimated EMI</dt><dd>{inr(local.assessment.proposedEmi)} <small>at {local.assessment.assumedRate}% (indicative)</small></dd>
+                <dt>Obligations after this loan</dt><dd>{Math.round(local.assessment.foir * 100)}% of income</dd>
+                <dt>Risk score</dt><dd>{local.assessment.riskScore}</dd>
+                <dt>On-device view</dt><dd>{local.assessment.verdict}</dd>
+              </dl>
+            )}
+            <p className="hint">Calculated in a Web Worker in {local.ms} ms. Your exact income, EMIs and credit score stayed here.</p>
+          </div>
+
+          <div className="panel">
+            <h2>Sent to the server</h2>
+            <pre>{JSON.stringify(local.payload, null, 2)}</pre>
+            <p className="hint">
+              {local.stats.sentFields} fields, {local.stats.sentBytes} bytes, instead of {local.stats.rawFields} fields, {local.stats.rawBytes} bytes.
+              {' '}<strong>{local.stats.reductionPct}% less data.</strong>
+            </p>
+          </div>
+
+          <div className="panel">
+            <h2>Server response</h2>
+            {server.status === 'loading' && <p className="hint">Checking…</p>}
+            {server.status === 'queued' && <p className="queued">You are offline. The check above is an on-device estimate. The server check will run when you reconnect.</p>}
+            {server.status === 'error' && <p className="error">{server.error} The on-device estimate above still applies.</p>}
+            {server.status === 'ok' && (
+              <>
+                <p className={`verdict ${server.data.decision}`}>{DECISION_TEXT[server.data.decision]}</p>
+                {server.data.approvedAmount && (
+                  <dl>
+                    <dt>Amount</dt><dd>{inr(server.data.approvedAmount)}</dd>
+                    <dt>Rate</dt><dd>{server.data.ratePct}% p.a.</dd>
+                    <dt>EMI</dt><dd>{inr(server.data.emi)} / month</dd>
+                  </dl>
+                )}
+                <ul className="reasons">{server.data.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+                <p className="hint">The server received {server.data.receivedFields.length} derived fields. No name, PAN, income or credit score.</p>
+              </>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
