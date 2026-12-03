@@ -1,7 +1,7 @@
 // Builds the minimum representation the server is allowed to see.
 // Only fields routed DERIVE or REMOTE contribute; LOCAL fields (and anything escalated) never appear.
 
-import { ACTION } from './schema.js';
+import { ACTION, FIELD_BY_KEY } from './schema.js';
 import { ageBand, incomeBand, dtiBand, creditBand, regionCode } from './transforms.js';
 import { assess } from './compute.js';
 
@@ -40,7 +40,7 @@ const bytes = (obj) => new TextEncoder().encode(JSON.stringify(obj)).length;
 
 // Compares what a traditional app would upload (the whole profile) with what DataShadow sends.
 export function payloadStats(values, payload) {
-  const raw = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined && v !== ''));
+  const raw = buildTraditionalPayload(values);
   const rawBytes = bytes(raw);
   const sentBytes = bytes(payload);
   const rawFields = Object.keys(raw).length;
@@ -49,4 +49,18 @@ export function payloadStats(values, payload) {
     rawFields, sentFields, rawBytes, sentBytes,
     reductionPct: rawBytes ? Math.round((1 - sentBytes / rawBytes) * 100) : 0,
   };
+}
+
+
+// What a traditional app would upload: the whole profile, exactly as entered.
+export function buildTraditionalPayload(values) {
+  return Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined && v !== ''));
+}
+
+// How many raw high- or medium-sensitivity fields a payload carries.
+export function sensitiveFieldCount(payload) {
+  return Object.keys(payload).filter((k) => {
+    const field = FIELD_BY_KEY[k];
+    return field && field.sensitivity !== 'low';
+  }).length;
 }

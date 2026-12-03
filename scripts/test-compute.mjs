@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   ageBand, incomeBand, dtiBand, creditBand, regionCode, emi, assess,
-  routeAll, buildPayload, payloadStats,
+  routeAll, buildPayload, payloadStats, buildTraditionalPayload, sensitiveFieldCount,
 } from '../src/engine/index.js';
 
 let passed = 0;
@@ -85,6 +85,23 @@ test('payload stats show the reduction', () => {
   assert.equal(s.rawFields, 14);
   assert.equal(s.sentFields, 9);
   assert.ok(s.sentBytes < s.rawBytes && s.reductionPct > 0);
+});
+
+test('traditional payload is the whole profile, PAN included', () => {
+  const t = buildTraditionalPayload(SAMPLE);
+  assert.equal(Object.keys(t).length, 14);
+  assert.equal(t.pan, 'ABCDE1234F');
+  assert.deepEqual(buildTraditionalPayload({ name: 'Asha', pan: '' }), { name: 'Asha' });
+});
+
+test('sensitive field count: 11 for traditional, 0 for DataShadow', () => {
+  assert.equal(sensitiveFieldCount(buildTraditionalPayload(SAMPLE)), 11);
+  assert.equal(sensitiveFieldCount(buildPayload(SAMPLE, routeAll(SAMPLE), NOW)), 0);
+});
+
+test('what-if: a bigger loan worsens the on-device verdict', () => {
+  assert.equal(assess({ ...SAMPLE, loanAmount: '300000' }).verdict, 'likely eligible');
+  assert.equal(assess({ ...SAMPLE, loanAmount: '1500000' }).verdict, 'unlikely');
 });
 
 console.log(`\n${passed} tests passed`);
