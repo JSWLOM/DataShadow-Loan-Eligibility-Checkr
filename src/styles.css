@@ -118,3 +118,20 @@ pre {
 .kv li .chip { margin-left: auto; }
 .kv.exposed .v { color: var(--high); font-weight: 500; }
 .chip.uploaded { background: var(--high); }
+
+.whatif { margin-top: 20px; }
+.slider-row { margin-bottom: 18px; }
+.slider-value { display: block; font-size: 30px; font-weight: 600; margin-bottom: 6px; }
+.slider-row input[type='range'] { width: 100%; accent-color: var(--derive); }
+.slider-scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; }
+.metric.warn strong { color: var(--medium); }
+.meter { position: relative; height: 10px; background: #e6eaf1; border-radius: 999px; margin: 8px 0 4px; }
+.meter-fill { height: 100%; border-radius: 999px; transition: width 0.15s; }
+.meter-fill.good { background: var(--low); }
+.meter-fill.warn { background: var(--medium); }
+.meter-fill.bad { background: var(--high); }
+.meter-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); opacity: 0.45; }
+.meter-labels { position: relative; height: 18px; color: var(--muted); font-size: 12.5px; }
+.meter-labels span { position: absolute; transform: translateX(-50%); }
+.counters { margin: 14px 0 0; display: flex; gap: 8px 28px; flex-wrap: wrap; color: var(--muted); font-size: 14px; }
+.counters strong { color: var(--ink); }

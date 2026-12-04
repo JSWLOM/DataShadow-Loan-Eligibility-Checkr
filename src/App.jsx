@@ -3,6 +3,7 @@ import { FIELDS, routeAll, summarize, validateField } from './engine';
 import { runLocalCompute } from './compute-client.js';
 import { checkEligibility } from './api.js';
 import ShadowPanel from './components/ShadowPanel.jsx';
+import WhatIf from './components/WhatIf.jsx';
 
 const SAMPLE = {
   name: 'Asha Verma', pan: 'ABCDE1234F', aadhaar: '2345 6789 0123', phone: '9876543210',
@@ -186,6 +187,8 @@ export default function App() {
       </main>
 
       <ShadowPanel values={values} decisions={decisions} />
+      
+      <WhatIf values={values} />
 
       {local && (
         <section className="results" aria-label="Results">
