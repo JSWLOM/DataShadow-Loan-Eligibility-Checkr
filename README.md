@@ -1,17 +1,111 @@
-# DataShadow — Zero-Trust Personal Data Architecture (SNH-WD-03)
+# DataShadow: Zero-Trust Personal Data Architecture
 
-A loan eligibility checker that keeps sensitive data on the device. The browser classifies every field,
-decides whether it stays local, is turned into a derived value, or is sent as entered, and the server
-only ever receives the minimum representation it needs.
+**Hackathon track:** SNH-WD-03 DataShadow Web
 
+A loan eligibility checker that keeps sensitive data on the device. The browser classifies every field, decides whether it stays local, is turned into a derived value, or is sent as entered, and the server only ever receives the minimum representation it needs.
 
+> A typical app uploads your whole profile just to answer "am I eligible?". DataShadow sends **0 sensitive fields** instead of 11, and the server **refuses** a raw profile even if the browser tried to send one.
 
-## Architecture
+## Run it
 
-| Piece | File | Job |
-|---|---|---|
-| Field schema | `src/engine/schema.js` | Sensitivity and server need for each field |
-| Classifier | `src/engine/classifier.js` | Detects PAN, Aadhaar, phone, email in what the user types; validates formats locally |
-| Router | `src/engine/router.js` | Chooses LOCAL / DERIVE / REMOTE per field, with a reason, and defers sends while offline |
-| UI | `src/App.jsx` | Form plus a live "Privacy engine" panel |
+Two terminals, from the project root.
+
+**Backend (Python 3.10+)**
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -r backend/requirements.txt
+cd backend
+uvicorn main:app --reload --port 8000
+```
+
+**Frontend (Node 18+)**
+
+```bash
+npm install
+npm run dev                        # http://localhost:5173  (/api is proxied to :8000)
+```
+
+Then click **Fill sample data**, then **Check eligibility**.
+
+## How it works
+
+```
+ form values
+     |
+     v
+ classifier   finds PAN / Aadhaar / phone / email, even in the wrong field
+     |
+     v
+ router       per field: LOCAL (stays here) | DERIVE (band) | REMOTE (as entered)
+     |
+     +--> Web Worker: exact EMI, obligation ratio, risk score (never leaves the device)
+     |
+     v
+ payload      age band, income band, debt band, credit band, state code, loan terms
+     |
+     v
+ server       accepts only derived fields, refuses raw ones, returns the decision
+```
+
+| Requirement | Where it lives |
+|---|---|
+| Sensitive-data classification | `src/engine/classifier.js`, `src/engine/schema.js` |
+| Automatic local vs remote decisions | `src/engine/router.js` |
+| Local computation | `src/engine/compute.js`, `src/workers/compute.worker.js` |
+| Data minimization | `src/engine/transforms.js`, `src/engine/payload.js` |
+| Remote computation | `backend/main.py` |
+| Works under restricted connectivity | On-device estimate always available; server request held while offline and sent on reconnect |
+| Functional result without raw data | The server decides from bands alone and agrees with the on-device estimate |
+
+## What you see in the app
+
+- **Privacy engine:** every field's sensitivity, decision and reason, live as you type.
+- **Shadow Panel:** your data, the decision, and what the server receives, side by side. A switch compares a **Traditional app** (uploads everything) with **DataShadow**.
+- **What-if slider:** drag the loan amount and watch EMI, obligation ratio and verdict update with zero server requests (a live counter shows it).
+- **Results:** the on-device computation, the exact payload sent, and the server's response.
+- **Event log:** timestamped decisions, network changes and server replies.
+- **Raw-send test:** in Traditional mode, send the full profile to the DataShadow server and watch it refuse.
+
+## Layout
+
+```
+src/
+  engine/        schema, classifier, router, transforms, compute, payload, eventlog
+  workers/       compute.worker.js        on-device calculations in a Web Worker
+  components/    ShadowPanel, WhatIf, EventLog
+  App.jsx        form and page composition
+  api.js         server calls and request counter
+  compute-client.js
+backend/
+  main.py        FastAPI server and eligibility rules
+  test_main.py
+scripts/
+  test-engine.mjs, test-compute.mjs, e2e.mjs
+```
+
+## Tests
+
+```bash
+npm run test:engine          # classifier, router, transforms, payload, event log (no browser needed)
+cd backend && python test_main.py
+npm run test:e2e             # needs the backend running; checks the browser payload against the server
+```
+
+## Server defences
+
+The server never trusts the browser. It rejects:
+
+1. Known sensitive field names (`pan`, `name`, `monthlyIncome`, ...) with `400`.
+2. Values that look like a PAN, Aadhaar, phone number or email with `400`.
+3. Unknown fields and out-of-range values with `422`.
+
+## Limitations
+
+- Bands trade accuracy for privacy: a credit score of 699 and 700 fall in different bands, so results near a band edge can differ from an exact calculation.
+- The on-device estimate assumes an indicative 12% rate. The server may quote a different rate for a credit band.
+- The eligibility rules are a readable demo table, not a real lender's policy.
+- The offline hold lives in memory, so reloading the page while offline loses the held request.
+- Names, PAN and Aadhaar are never sent, so this pre-check cannot complete a real application. A real flow would collect them at a separate, consented step.
 
