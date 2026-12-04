@@ -135,3 +135,16 @@ pre {
 .meter-labels span { position: absolute; transform: translateX(-50%); }
 .counters { margin: 14px 0 0; display: flex; gap: 8px 28px; flex-wrap: wrap; color: var(--muted); font-size: 14px; }
 .counters strong { color: var(--ink); }
+
+.rawtest { margin-top: 10px; display: grid; gap: 8px; }
+.rawtest button { background: var(--high); border-color: var(--high); justify-self: start; }
+.rawtest p { margin: 0; font-size: 14px; }
+.refused { color: var(--low); font-weight: 500; }
+.eventlog { margin-top: 20px; }
+.events { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: #fbfcfd; }
+.event { display: flex; gap: 12px; padding: 6px 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.event:last-child { border-bottom: 0; }
+.event time { color: var(--muted); flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.event.good span { color: var(--low); }
+.event.warn span { color: var(--medium); }
+.event.bad span { color: var(--high); }

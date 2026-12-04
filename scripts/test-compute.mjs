@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {
   ageBand, incomeBand, dtiBand, creditBand, regionCode, emi, assess,
-  routeAll, buildPayload, payloadStats, buildTraditionalPayload, sensitiveFieldCount,
+    routeAll, buildPayload, payloadStats, buildTraditionalPayload, sensitiveFieldCount,
+    summarize, decisionLines, summaryLine, payloadLine,
 } from '../src/engine/index.js';
 
 let passed = 0;
@@ -102,6 +103,30 @@ test('sensitive field count: 11 for traditional, 0 for DataShadow', () => {
 test('what-if: a bigger loan worsens the on-device verdict', () => {
   assert.equal(assess({ ...SAMPLE, loanAmount: '300000' }).verdict, 'likely eligible');
   assert.equal(assess({ ...SAMPLE, loanAmount: '1500000' }).verdict, 'unlikely');
+});
+
+test('event log: one line per filled field, with the reason', () => {
+  const lines = decisionLines(routeAll(SAMPLE));
+  assert.equal(lines.length, 14);
+  const pan = lines.find((l) => l.text.startsWith('PAN'));
+  assert.ok(pan.text.includes('stays on this device'));
+  assert.equal(pan.level, 'info');
+  assert.equal(decisionLines(routeAll({})).length, 0);
+});
+
+test('event log: misplaced PII is flagged as a warning', () => {
+  const values = { ...SAMPLE, city: 'ABCDE1234F' };
+  const city = decisionLines(routeAll(values)).find((l) => l.text.startsWith('City'));
+  assert.equal(city.level, 'warn');
+  assert.ok(summaryLine(summarize(routeAll(values))).includes('blocked'));
+});
+
+test('event log: summary and payload lines', () => {
+  const decisions = routeAll(SAMPLE);
+  assert.equal(summaryLine(summarize(decisions)), 'Classified 14 fields: 6 stay on this device, 5 derived, 3 sent as entered.');
+  const stats = payloadStats(SAMPLE, buildPayload(SAMPLE, decisions, NOW));
+  assert.ok(payloadLine(stats).startsWith('Payload built: 9 fields, '));
+  assert.ok(payloadLine(stats).includes('instead of 14 fields'));
 });
 
 console.log(`\n${passed} tests passed`);

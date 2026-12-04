@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FIELDS, routeAll, summarize, validateField } from './engine';
+import {
+  FIELDS, routeAll, summarize, validateField,
+  buildTraditionalPayload, decisionLines, summaryLine, payloadLine,
+} from './engine';
 import { runLocalCompute } from './compute-client.js';
 import { checkEligibility } from './api.js';
 import ShadowPanel from './components/ShadowPanel.jsx';
 import WhatIf from './components/WhatIf.jsx';
+import EventLog from './components/EventLog.jsx';
 
 const SAMPLE = {
   name: 'Asha Verma', pan: 'ABCDE1234F', aadhaar: '2345 6789 0123', phone: '9876543210',
@@ -93,6 +97,11 @@ export default function App() {
   const [server, setServer] = useState({ status: 'idle' });
   const queued = useRef(null);
 
+  const [events, setEvents] = useState([]);
+  const eventId = useRef(0);
+  const log = (text, level = 'info') =>
+    setEvents((prev) => [...prev, { id: (eventId.current += 1), time: new Date(), text, level }]);
+
   const clearResults = () => { setLocal(null); setServer({ status: 'idle' }); queued.current = null; };
   const setField = (key, v) => { setValues((prev) => ({ ...prev, [key]: v })); clearResults(); };
 
@@ -103,24 +112,61 @@ export default function App() {
 
   const send = async (payload) => {
     setServer({ status: 'loading' });
+    log('Sending the derived payload to the server.');
     try {
-      setServer({ status: 'ok', data: await checkEligibility(payload) });
+      const data = await checkEligibility(payload);
+      setServer({ status: 'ok', data });
+      log(`Server replied: ${data.decision}${data.ratePct ? ` at ${data.ratePct}% p.a.` : ''}. It saw ${data.receivedFields.length} derived fields.`, 'good');
     } catch (err) {
       setServer({ status: 'error', error: err.status ? err.message : 'Could not reach the eligibility server.' });
+      log(err.rejected
+        ? `Server refused the payload (${err.status}): ${err.message}`
+        : 'Could not reach the server. The on-device estimate still applies.', 'bad');
     }
   };
 
   const runCheck = async () => {
     setServer({ status: 'idle' });
+    log('Check started.');
+    decisionLines(decisions).forEach((line) => log(line.text, line.level));
+    log(summaryLine(summary));
     const result = await runLocalCompute(values, decisions);
     setLocal(result);
+    log(`Computed on this device in ${result.ms} ms (Web Worker).`);
+    log(payloadLine(result.stats), 'good');
     if (!online) {
       queued.current = result.payload;
       setServer({ status: 'queued' });
+      log('Offline: payload held until the connection returns.', 'warn');
       return;
     }
     await send(result.payload);
   };
+
+  // The closing demo beat: show that the server itself refuses a full profile.
+  const tryRaw = async () => {
+    log('Test: sending the full raw profile to the DataShadow server.', 'warn');
+    try {
+      const data = await checkEligibility(buildTraditionalPayload(values));
+      log(`The server accepted the raw profile (${data.decision}). It should not have.`, 'bad');
+      return { accepted: true, message: 'The server accepted the raw profile.' };
+    } catch (err) {
+      if (err.rejected) {
+        log(`Server refused the raw profile (${err.status}): ${err.message}`, 'good');
+        return { accepted: false, status: err.status, message: err.message };
+      }
+      log('Could not reach the server for the raw-profile test.', 'bad');
+      return { accepted: false, unreachable: true, message: 'Could not reach the eligibility server.' };
+    }
+  };
+
+  // Note connectivity changes in the log.
+  const prevOnline = useRef(online);
+  useEffect(() => {
+    if (prevOnline.current === online) return;
+    prevOnline.current = online;
+    log(online ? 'Connection restored.' : 'Connection lost. Local computing continues, server requests are held.', online ? 'good' : 'warn');
+  }, [online]);
 
   // When the connection returns, send the held payload.
   useEffect(() => {
@@ -186,8 +232,8 @@ export default function App() {
         </section>
       </main>
 
-      <ShadowPanel values={values} decisions={decisions} />
-      
+      <ShadowPanel values={values} decisions={decisions} onTryRaw={tryRaw} />
+
       <WhatIf values={values} />
 
       {local && (
@@ -236,6 +282,8 @@ export default function App() {
           </div>
         </section>
       )}
+
+      <EventLog events={events} onClear={() => setEvents([])} />
     </div>
   );
 }

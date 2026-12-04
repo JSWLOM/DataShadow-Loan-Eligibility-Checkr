@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   buildPayload, buildTraditionalPayload, payloadStats, sensitiveFieldCount,
 } from '../engine';
@@ -6,8 +6,12 @@ import {
 const ACTION_SHORT = { LOCAL: 'Stays on device', DERIVE: 'Derived', REMOTE: 'Sent as entered' };
 
 // Raw data | decisions | what the server receives, with a Traditional vs DataShadow switch.
-export default function ShadowPanel({ values, decisions, initialMode = 'datashadow' }) {
+export default function ShadowPanel({ values, decisions, onTryRaw, initialMode = 'datashadow' }) {
   const [mode, setMode] = useState(initialMode);
+  const [rawResult, setRawResult] = useState(null);
+
+  // A refusal only describes the profile and mode it was tried with.
+  useEffect(() => { setRawResult(null); }, [values, mode]);
 
   const traditional = useMemo(() => buildTraditionalPayload(values), [values]);
   const shadow = useMemo(() => buildPayload(values, decisions), [values, decisions]);
@@ -86,7 +90,17 @@ export default function ShadowPanel({ values, decisions, initialMode = 'datashad
 
         <div className="shadow-col">
           <h3>{isTraditional ? 'What a traditional server receives' : 'What the DataShadow server receives'}</h3>
-          <pre>{JSON.stringify(sent, null, 2)}</pre>
+                    <pre>{JSON.stringify(sent, null, 2)}</pre>
+          {isTraditional && onTryRaw && (
+            <div className="rawtest">
+              <button type="button" onClick={async () => setRawResult(await onTryRaw())}>Try sending this to the DataShadow server</button>
+              {rawResult && (
+                <p className={rawResult.accepted || rawResult.unreachable ? 'error' : 'refused'}>
+                  {rawResult.status ? `Refused (${rawResult.status}). ` : ''}{rawResult.message}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </section>

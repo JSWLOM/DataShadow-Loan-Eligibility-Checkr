@@ -4,3 +4,4 @@ export * from './router.js';
 export * from './transforms.js';  
 export * from './compute.js'; 
 export * from './payload.js'; 
+export * from './eventlog.js';     //

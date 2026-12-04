@@ -10,9 +10,11 @@ export async function checkEligibility(payload) {
     body: JSON.stringify(payload),
   });
   const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    const err = new Error(data?.detail?.message ?? `Request failed (${res.status})`);
+    if (!res.ok) {
+    const message = data?.detail?.message;
+    const err = new Error(message ?? 'Could not reach the eligibility server.');
     err.status = res.status;
+    err.rejected = Boolean(message); // true when the server answered and refused
     throw err;
   }
   return data;
