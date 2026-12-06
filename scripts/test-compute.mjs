@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {
   ageBand, incomeBand, dtiBand, creditBand, regionCode, emi, assess,
     routeAll, buildPayload, payloadStats, buildTraditionalPayload, sensitiveFieldCount,
-    summarize, decisionLines, summaryLine, payloadLine,
+      summarize, decisionLines, summaryLine, payloadLine,
+      computationPlan, classifyComputation, reconstructResult,
 } from '../src/engine/index.js';
 
 let passed = 0;
@@ -127,6 +128,45 @@ test('event log: summary and payload lines', () => {
   const stats = payloadStats(SAMPLE, buildPayload(SAMPLE, decisions, NOW));
   assert.ok(payloadLine(stats).startsWith('Payload built: 9 fields, '));
   assert.ok(payloadLine(stats).includes('instead of 14 fields'));
+});
+
+test('computation plan: exact-value maths is LOCAL, the lender rules are REMOTE', () => {
+  const plan = Object.fromEntries(computationPlan().map((c) => [c.id, c]));
+  for (const id of ['pii-scan', 'bands', 'dti', 'emi', 'risk', 'reconstruct']) assert.equal(plan[id].where, 'LOCAL', id);
+  assert.equal(plan.decision.where, 'REMOTE');
+  assert.ok(plan.dti.reason.includes('exact monthly income and existing emis'));
+  assert.ok(plan.emi.reason.includes('no round trip'));
+  assert.ok(plan.decision.reason.includes('age band'));
+});
+
+test('computation plan: offline holds only the remote computation', () => {
+  const held = computationPlan({ online: false }).filter((c) => c.held).map((c) => c.id);
+  assert.deepEqual(held, ['decision']);
+  assert.equal(computationPlan({ online: true }).some((c) => c.held), false);
+});
+
+test('rule: anything needing server knowledge is REMOTE, sensitive inputs stay LOCAL', () => {
+  assert.equal(classifyComputation({ inputs: ['creditScore'] }).where, 'LOCAL');
+  assert.equal(classifyComputation({ inputs: ['loanAmount'], needsServer: true, receives: ['loan amount'] }).where, 'REMOTE');
+});
+
+test('reconstruction: final answer uses exact figures the server never saw', () => {
+  const server = { decision: 'eligible', approvedAmount: 500000, ratePct: 12, emi: 16607 };
+  const r = reconstructResult(SAMPLE, server);
+  assert.equal(r.emi, 16607);
+  assert.equal(r.leftover, 41393);           // 70000 - 12000 - 16607
+  assert.ok(Math.abs(r.foir - 0.409) < 0.002);
+  assert.equal(r.verified, true);
+});
+
+test('reconstruction: the device catches a server EMI that does not add up', () => {
+  const r = reconstructResult(SAMPLE, { approvedAmount: 500000, ratePct: 12, emi: 20000 });
+  assert.equal(r.verified, false);
+});
+
+test('reconstruction: nothing to rebuild when the server approved no amount', () => {
+  assert.equal(reconstructResult(SAMPLE, { decision: 'declined', approvedAmount: null, ratePct: null }), null);
+  assert.equal(reconstructResult(SAMPLE, null), null);
 });
 
 console.log(`\n${passed} tests passed`);
