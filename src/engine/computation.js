@@ -34,7 +34,7 @@ export const COMPUTATIONS = [
   },
 ];
 
-const plain = (field) => field.label.replace(/\s*\(.*\)\s*$/, '').toLowerCase();
+const plain = (field) => field.label.replace(/\s*\(.*\)\s*$/, '').replace(/^./, (c) => c.toLowerCase());
 
 // Where should this computation run, and why?
 export function classifyComputation(c) {

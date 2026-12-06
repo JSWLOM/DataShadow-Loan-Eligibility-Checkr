@@ -134,7 +134,7 @@ test('computation plan: exact-value maths is LOCAL, the lender rules are REMOTE'
   const plan = Object.fromEntries(computationPlan().map((c) => [c.id, c]));
   for (const id of ['pii-scan', 'bands', 'dti', 'emi', 'risk', 'reconstruct']) assert.equal(plan[id].where, 'LOCAL', id);
   assert.equal(plan.decision.where, 'REMOTE');
-  assert.ok(plan.dti.reason.includes('exact monthly income and existing emis'));
+  assert.ok(plan.dti.reason.includes('exact monthly income and existing EMIs'));
   assert.ok(plan.emi.reason.includes('no round trip'));
   assert.ok(plan.decision.reason.includes('age band'));
 });

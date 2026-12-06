@@ -8,6 +8,7 @@ import { checkEligibility } from './api.js';
 import ShadowPanel from './components/ShadowPanel.jsx';
 import WhatIf from './components/WhatIf.jsx';
 import EventLog from './components/EventLog.jsx';
+import ComputationPlan from './components/ComputationPlan.jsx';
 
 const SAMPLE = {
   name: 'Asha Verma', pan: 'ABCDE1234F', aadhaar: '2345 6789 0123', phone: '9876543210',
@@ -232,7 +233,9 @@ export default function App() {
         </section>
       </main>
 
-      <ShadowPanel values={values} decisions={decisions} onTryRaw={tryRaw} />
+            <ShadowPanel values={values} decisions={decisions} onTryRaw={tryRaw} />
+
+            <ComputationPlan online={online} />
 
       <WhatIf values={values} />
 
