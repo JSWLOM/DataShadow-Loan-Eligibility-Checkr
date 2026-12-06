@@ -1,6 +1,10 @@
-# DataShadow: Zero-Trust Personal Data Architecture
+# DataShadow Loan Eligibility Checkr
 
-**Hackathon track:** SNH-WD-03 DataShadow Web
+*DataShadow Web: Zero-Trust Personal Data Architecture*
+
+Architecture
+
+**Hackathon:** SpectoV National Hackathon (SNH’26), Web Development track, challenge SNH-WD-03
 
 A loan eligibility checker that keeps sensitive data on the device. The browser classifies every field, decides whether it stays local, is turned into a derived value, or is sent as entered, and the server only ever receives the minimum representation it needs.
 

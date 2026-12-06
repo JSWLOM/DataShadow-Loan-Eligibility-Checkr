@@ -9,6 +9,7 @@ import ShadowPanel from './components/ShadowPanel.jsx';
 import WhatIf from './components/WhatIf.jsx';
 import EventLog from './components/EventLog.jsx';
 import ComputationPlan from './components/ComputationPlan.jsx';
+import { PROJECT } from './config.js';
 
 const SAMPLE = {
   name: 'Asha Verma', pan: 'ABCDE1234F', aadhaar: '2345 6789 0123', phone: '9876543210',
@@ -182,7 +183,7 @@ export default function App() {
     <div className="page">
       <header className="top">
         <div>
-          <h1>DataShadow</h1>
+          <h1>{PROJECT.name}</h1>
           <p className="tagline">Check loan eligibility without handing over your profile.</p>
         </div>
         <label className="toggle">
@@ -287,6 +288,12 @@ export default function App() {
       )}
 
       <EventLog events={events} onClear={() => setEvents([])} />
+
+      <footer className="site-footer"></footer>
+        <span>{PROJECT.name} &middot; {PROJECT.event}</span>
+        <a href={PROJECT.repoUrl} target="_blank" rel="noreferrer">Source on GitHub</a>
+      </footer>
+      
     </div>
   );
 }
