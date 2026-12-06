@@ -9,6 +9,7 @@ import ShadowPanel from './components/ShadowPanel.jsx';
 import WhatIf from './components/WhatIf.jsx';
 import EventLog from './components/EventLog.jsx';
 import ComputationPlan from './components/ComputationPlan.jsx';
+import FinalAnswer from './components/FinalAnswer.jsx';
 import { PROJECT } from './config.js';
 
 const SAMPLE = {
@@ -234,9 +235,9 @@ export default function App() {
         </section>
       </main>
 
-            <ShadowPanel values={values} decisions={decisions} onTryRaw={tryRaw} />
+      <ShadowPanel values={values} decisions={decisions} onTryRaw={tryRaw} />
 
-            <ComputationPlan online={online} />
+      <ComputationPlan online={online} />
 
       <WhatIf values={values} />
 
@@ -287,13 +288,14 @@ export default function App() {
         </section>
       )}
 
+      <FinalAnswer values={values} server={server} />
+
       <EventLog events={events} onClear={() => setEvents([])} />
 
-      <footer className="site-footer"></footer>
+      <footer className="site-footer">
         <span>{PROJECT.name} &middot; {PROJECT.event}</span>
         <a href={PROJECT.repoUrl} target="_blank" rel="noreferrer">Source on GitHub</a>
       </footer>
-      
     </div>
   );
 }
