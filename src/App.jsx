@@ -10,6 +10,7 @@ import WhatIf from './components/WhatIf.jsx';
 import EventLog from './components/EventLog.jsx';
 import ComputationPlan from './components/ComputationPlan.jsx';
 import FinalAnswer from './components/FinalAnswer.jsx';
+import Hero from './components/Hero.jsx';
 import { PROJECT } from './config.js';
 
 const SAMPLE = {
@@ -182,22 +183,17 @@ export default function App() {
 
   return (
     <div className="page">
-      <header className="top">
-        <div>
-          <h1>{PROJECT.name}</h1>
-          <p className="tagline">Check loan eligibility without handing over your profile.</p>
-        </div>
-        <label className="toggle">
-          <input type="checkbox" checked={simulateOffline} onChange={(e) => setSimulateOffline(e.target.checked)} />
-          Simulate offline
-        </label>
-      </header>
+       <Hero />
 
       <section className="strip" aria-label="Summary">
         <div><strong>{summary.filled}</strong> fields entered</div>
         <div><strong>{summary.local}</strong> stay on this device</div>
         <div><strong>{summary.derived}</strong> sent as derived values</div>
         <div><strong>{summary.remote}</strong> sent as entered</div>
+        <label className="toggle">
+          <input type="checkbox" checked={simulateOffline} onChange={(e) => setSimulateOffline(e.target.checked)} />
+          Simulate offline
+        </label>
         <div className={online ? 'net on' : 'net off'}>{online ? 'Online' : 'Offline'}</div>
       </section>
 
